@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Register — Learnix{% endblock %}
+
+{% block content %}
+<div class="auth-page">
+    <div class="auth-card">
+        <div class="auth-logo">✨</div>
+        <h2>Create Account</h2>
+        <p class="auth-subtitle">Join and start studying with friends</p>
+
+        <form method="POST" novalidate>
+            {% csrf_token %}
+            {% for field in form %}
+            <div class="form-group">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                <input
+                    type="{{ field.field.widget.input_type }}"
+                    name="{{ field.html_name }}"
+                    id="{{ field.id_for_label }}"
+                    value="{{ field.value|default:'' }}"
+                    placeholder="{{ field.label }}"
+                    class="{% if field.errors %}error-field{% endif %}"
+                >
+                {% for error in field.errors %}
+                <span class="error-text">{{ error }}</span>
+                {% endfor %}
+            </div>
+            {% endfor %}
+
+            <button type="submit" class="btn btn-primary">Create Account →</button>
+        </form>
+
+        <p class="auth-footer">
+            Already have an account? <a href="{% url 'login' %}">Sign in</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

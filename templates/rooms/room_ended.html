@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Session Ended{% endblock %}
+
+{% block content %}
+<div style="text-align:center; padding: 80px 20px;">
+    <div style="font-size:4rem; margin-bottom:16px;">🔴</div>
+    <h1 style="font-family:'Playfair Display',serif; font-size:2rem;
+               color:var(--text-primary); margin-bottom:12px;">
+        Session Has Ended
+    </h1>
+    <p style="color:var(--text-muted); margin-bottom:8px;">
+        The host ended this study session.
+    </p>
+    <p style="color:var(--text-muted); margin-bottom:32px;">
+        Room: <strong style="color:var(--accent-gold);">{{ room.name }}</strong>
+    </p>
+    <a href="{% url 'dashboard' %}" class="btn btn-primary" style="width:auto; display:inline-block;">
+        Back to Dashboard
+    </a>
+</div>
+{% endblock %}

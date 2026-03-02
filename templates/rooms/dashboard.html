@@ -1,0 +1,105 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — Learnix{% endblock %}
+
+{% block content %}
+<div class="dashboard-wrapper">
+
+    <div class="page-header">
+        <h1>Good to see you, {{ user.first_name }} 👋</h1>
+        <p>Create a new study room or join one using a room code</p>
+    </div>
+
+    <!-- Action Cards -->
+    <div class="action-row">
+        <div class="card">
+            <h3>➕ Create a Room</h3>
+            <p>Start a new session and share the code with your friends.</p>
+            <form method="POST" action="{% url 'create_room' %}">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label>Room Name</label>
+                    <input type="text" name="name" placeholder="e.g. Maths Revision" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Create Room →</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>🔗 Join a Room</h3>
+            <p>Enter the 8-character code shared by your friend.</p>
+            <form method="POST" action="{% url 'join_room' %}">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label>Room Code</label>
+                    <input type="text" name="room_id" placeholder="e.g. AB3X9KQZ"
+                           maxlength="8" style="text-transform:uppercase;letter-spacing:2px;" required>
+                </div>
+                <button type="submit" class="btn btn-success">Join Room →</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Rooms Created -->
+    <div class="card mt-24">
+        <h3>🏠 Rooms You Host</h3>
+        {% if created_rooms %}
+        <div class="room-table-wrapper">
+        <table class="room-table">
+            <thead>
+                <tr>
+                    <th>Room Name</th>
+                    <th>Code</th>
+                    <th>Created</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for room in created_rooms %}
+                <tr>
+                    <td style="color:var(--text-primary);font-weight:500;">{{ room.name }}</td>
+                    <td><span class="room-code-badge">{{ room.room_id }}</span></td>
+                    <td>{{ room.created_at|date:"d M Y, H:i" }}</td>
+                    <td><a href="{% url 'room_detail' room.room_id %}" class="btn btn-secondary">Enter →</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <p class="empty-msg">You haven't created any rooms yet.</p>
+        {% endif %}
+    </div>
+
+    <!-- Rooms Joined -->
+    <div class="card mt-24">
+        <h3>👥 Rooms You've Joined</h3>
+        {% if joined_rooms %}
+        <div class="room-table-wrapper">
+        <table class="room-table">
+            <thead>
+                <tr>
+                    <th>Room Name</th>
+                    <th>Code</th>
+                    <th>Host</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for membership in joined_rooms %}
+                <tr>
+                    <td style="color:var(--text-primary);font-weight:500;">{{ membership.room.name }}</td>
+                    <td><span class="room-code-badge">{{ membership.room.room_id }}</span></td>
+                    <td>{{ membership.room.created_by.get_full_name }}</td>
+                    <td><a href="{% url 'room_detail' membership.room.room_id %}" class="btn btn-secondary">Enter →</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <p class="empty-msg">You haven't joined any rooms yet.</p>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}

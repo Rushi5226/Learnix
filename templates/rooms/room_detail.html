@@ -1,0 +1,602 @@
+{% extends 'base.html' %}
+{% block title %}{{ room.name }} — Learnix{% endblock %}
+
+{% block extra_css %}
+<style>
+/* ── Room Layout ── */
+.room-wrapper {
+    max-width: 1140px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 260px;
+    gap: 20px;
+    height: calc(100vh - 102px);
+}
+
+/* ── Chat Panel ── */
+.chat-panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0; /* important for firefox */
+}
+
+.chat-header {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--bg-elevated);
+    flex-shrink: 0;
+}
+
+.chat-header-left h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.15rem;
+    color: var(--text-primary);
+    margin-bottom: 2px;
+}
+
+.chat-header-left small { color: var(--text-muted); font-size: 0.78rem; }
+
+.code-pill {
+    background: var(--indigo-dim);
+    color: #818cf8;
+    border: 1px solid rgba(99,102,241,0.2);
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    font-family: monospace;
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+}
+
+.code-pill:hover {
+    background: rgba(99,102,241,0.25);
+    transform: scale(1.03);
+}
+
+/* ── Chat Body ── */
+.chat-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    -webkit-overflow-scrolling: touch; /* smooth scroll on iOS */
+    overscroll-behavior: contain;
+}
+
+/* ── Message Bubbles ── */
+.msg-row { display: flex; flex-direction: column; }
+.msg-row.mine { align-items: flex-end; }
+.msg-row.theirs { align-items: flex-start; }
+
+.msg-meta {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+    padding: 0 4px;
+}
+
+.bubble {
+    max-width: 68%;
+    padding: 10px 15px;
+    border-radius: 14px;
+    font-size: 0.88rem;
+    line-height: 1.55;
+    word-break: break-word;
+}
+
+.mine .bubble {
+    background: linear-gradient(135deg, var(--accent-gold), var(--accent-muted));
+    color: var(--bg-base);
+    border-bottom-right-radius: 4px;
+    font-weight: 500;
+}
+
+.theirs .bubble {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+}
+
+.msg-row.note-msg .bubble {
+    background: var(--note-bg);
+    border: 1px solid rgba(245,158,11,0.3);
+    border-left: 3px solid var(--note-border);
+    color: #fcd34d;
+    border-radius: 8px;
+    max-width: 80%;
+}
+
+.note-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--note-border);
+    margin-bottom: 4px;
+    font-weight: 700;
+}
+
+/* ── Chat Footer ── */
+.chat-footer {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-elevated);
+    flex-shrink: 0; /* never let footer get squished */
+}
+
+.type-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.type-tab {
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+}
+
+.type-tab.active-chat {
+    background: var(--indigo-dim);
+    color: #818cf8;
+    border-color: rgba(99,102,241,0.3);
+}
+
+.type-tab.active-note {
+    background: rgba(245,158,11,0.12);
+    color: var(--note-border);
+    border-color: rgba(245,158,11,0.3);
+}
+
+.input-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.chat-input {
+    flex: 1;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    color: var(--text-primary);
+    font-size: 0.88rem;
+    font-family: 'DM Sans', sans-serif;
+    outline: none;
+    transition: border 0.2s;
+    /* prevent iOS zoom on focus — font must be 16px minimum */
+    font-size: 16px;
+}
+
+.chat-input:focus { border-color: var(--border-focus); }
+.chat-input::placeholder { color: var(--text-muted); }
+
+.send-btn {
+    background: linear-gradient(135deg, var(--accent-gold), var(--accent-muted));
+    color: var(--bg-base);
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 10px 18px;
+    font-weight: 700;
+    font-size: 0.88rem;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+    white-space: nowrap;
+    /* large tap target for mobile */
+    min-height: 44px;
+    min-width: 44px;
+}
+
+.send-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(232,168,56,0.3); }
+
+/* ── Sidebar ── */
+.sidebar { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+
+.sidebar-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 20px;
+}
+
+.sidebar-card h4 {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+}
+
+.member-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.member-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.room-info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 0.82rem;
+}
+
+.room-info-row:last-child { border-bottom: none; }
+.room-info-label { color: var(--text-muted); }
+.room-info-value { color: var(--text-secondary); font-weight: 500; }
+
+/* ── Copy Toast ── */
+.copy-toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--bg-elevated);
+    color: var(--success);
+    border: 1px solid rgba(52,211,153,0.3);
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 0.83rem;
+    font-weight: 600;
+    opacity: 0;
+    transition: all 0.3s;
+    z-index: 999;
+    white-space: nowrap;
+}
+
+.copy-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+/* ════════════════════════════════
+   MOBILE — Room Page Specific
+════════════════════════════════ */
+@media (max-width: 768px) {
+
+    /* Remove main padding on room page so chat fills screen */
+    body:has(.room-wrapper) main {
+        padding: 12px 10px;
+    }
+
+    /* Stack sidebar below chat */
+    .room-wrapper {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto;
+        height: auto;
+        gap: 12px;
+    }
+
+    /* Chat panel — use dvh (dynamic viewport height) so keyboard doesn't break it */
+    .chat-panel {
+        height: 70dvh;        /* dvh = dynamic viewport height — shrinks when keyboard opens */
+        height: 70vh;         /* fallback for older browsers */
+        min-height: 320px;
+        max-height: 520px;
+    }
+
+    /* Sidebar becomes a neat 2-col grid */
+    .sidebar {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        overflow-y: unset;
+    }
+
+    /* Last sidebar card (host controls or leave) spans full width */
+    .sidebar-card:last-child { grid-column: 1 / -1; }
+
+    /* Wider bubbles on small screen */
+    .bubble { max-width: 82%; font-size: 0.85rem; }
+    .msg-row.note-msg .bubble { max-width: 94%; }
+
+    .chat-header { padding: 12px 16px; }
+    .chat-body   { padding: 12px 14px; gap: 10px; }
+    .chat-footer { padding: 10px 12px; }
+
+    .type-tab { padding: 4px 10px; font-size: 0.75rem; }
+    .send-btn { padding: 10px 14px; font-size: 0.84rem; }
+}
+
+@media (max-width: 480px) {
+
+    .room-wrapper { gap: 10px; }
+
+    /* On very small screens make chat a bit shorter so sidebar is reachable */
+    .chat-panel {
+        height: 62dvh;
+        height: 62vh;
+        min-height: 300px;
+        max-height: 460px;
+    }
+
+    /* Sidebar stacks fully on tiny phones */
+    .sidebar { grid-template-columns: 1fr; }
+    .sidebar-card:last-child { grid-column: auto; }
+    .sidebar-card { padding: 14px; }
+
+    .chat-header-left h2 { font-size: 0.95rem; }
+    .code-pill { font-size: 0.7rem; padding: 4px 8px; letter-spacing: 1px; }
+    .chat-body { padding: 10px 10px; }
+    .bubble { max-width: 88%; padding: 8px 11px; font-size: 0.83rem; }
+
+    /* Bigger tap targets */
+    .type-tab { padding: 6px 12px; }
+    .send-btn { padding: 10px 12px; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="room-wrapper">
+
+    <!-- Chat Panel -->
+    <div class="chat-panel">
+        <div class="chat-header">
+            <div class="chat-header-left">
+                <h2>{{ room.name }}</h2>
+                <small id="memberCount">{{ members.count }} participant(s)</small>
+            </div>
+            <span class="code-pill" onclick="copyCode()" title="Click to copy">{{ room.room_id }}</span>
+        </div>
+
+        <div class="chat-body" id="chatBody">
+            {% for msg in messages_list %}
+            <div class="msg-row {% if msg.message_type == 'note' %}note-msg{% elif msg.sender == request.user %}mine{% else %}theirs{% endif %}"
+                 data-id="{{ msg.id }}">
+                {% if msg.message_type == 'note' %}
+                    <div class="note-label">📌 Shared Note — {{ msg.sender.get_full_name|default:msg.sender.username }}</div>
+                {% else %}
+                    <div class="msg-meta">
+                        {% if msg.sender != request.user %}{{ msg.sender.get_full_name|default:msg.sender.username }} · {% endif %}
+                        {{ msg.timestamp|date:"H:i" }}
+                    </div>
+                {% endif %}
+                <div class="bubble">{{ msg.content }}</div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="chat-footer">
+            <div class="type-tabs">
+                <button class="type-tab active-chat" id="tabChat" onclick="setType('chat')">💬 Chat</button>
+                <button class="type-tab" id="tabNote" onclick="setType('note')">📌 Share Note</button>
+            </div>
+            <div class="input-row">
+                <input type="text" id="messageInput" class="chat-input"
+                       placeholder="Type a message..." autocomplete="off">
+                <button class="send-btn" onclick="sendMessage()">Send ↑</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar {% if is_creator %}has-controls{% endif %}">
+        <!-- Participants -->
+        <div class="sidebar-card">
+            <h4>👥 Participants</h4>
+            <div id="participantsList">
+                {% for member in members %}
+                <div class="member-item">
+                    <div class="member-avatar">{{ member.user.first_name|first|upper }}</div>
+                    <span>{{ member.user.get_full_name|default:member.user.username }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Room Info -->
+        <div class="sidebar-card">
+            <h4>📋 Room Info</h4>
+            <div class="room-info-row">
+                <span class="room-info-label">Host</span>
+                <span class="room-info-value">{{ room.created_by.first_name }}</span>
+            </div>
+            <div class="room-info-row">
+                <span class="room-info-label">Code</span>
+                <span class="room-info-value" style="letter-spacing:1.5px;font-family:monospace;">{{ room.room_id }}</span>
+            </div>
+            <div class="room-info-row">
+                <span class="room-info-label">Started</span>
+                <span class="room-info-value">{{ room.created_at|date:"H:i" }}</span>
+            </div>
+        </div>
+
+        <!-- Host Controls -->
+        {% if is_creator %}
+        <div class="sidebar-card">
+            <h4>⚙️ Host Controls</h4>
+            <button class="btn btn-danger" style="width:100%;padding:10px;" onclick="endSession()">
+                🔴 End Session
+            </button>
+        </div>
+        {% endif %}
+
+        {% if not is_creator %}
+         <div class="sidebar-card">
+            <h4>🚪 Exit</h4>
+             <form method="POST" action="{% url 'leave_room' room.room_id %}">
+               {% csrf_token %}
+               <button type="submit" class="btn btn-ghost" style="width:100%;padding:10px;"
+                   onclick="return confirm('Leave this room?')">
+                   Leave Room
+               </button>
+            </form>
+            </div>
+         {% endif %}
+
+    </div>
+</div>
+
+<!-- Copy Toast -->
+<div class="copy-toast" id="copyToast">✓ Room code copied!</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const ROOM_ID = "{{ room.room_id }}";
+    const SEND_URL = "{% url 'send_message' room.room_id %}";
+    const POLL_URL = "{% url 'poll_messages' room.room_id %}";
+    const END_URL  = "{% url 'end_session' room.room_id %}";
+    const CSRF     = "{{ csrf_token }}";
+
+    let lastMessageId = {{ messages_list.last.id|default:0 }};
+    let currentType = 'chat';
+
+    function setType(type) {
+        currentType = type;
+        document.getElementById('tabChat').className = 'type-tab' + (type === 'chat' ? ' active-chat' : '');
+        document.getElementById('tabNote').className = 'type-tab' + (type === 'note' ? ' active-note' : '');
+        document.getElementById('messageInput').placeholder =
+            type === 'note' ? 'Write a note to share...' : 'Type a message...';
+    }
+
+    function sendMessage() {
+        const input = document.getElementById('messageInput');
+        const content = input.value.trim();
+        if (!content) return;
+
+        fetch(SEND_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+            body: JSON.stringify({ content, message_type: currentType }),
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.id) {
+                appendMessage({ ...data, is_mine: true });
+                lastMessageId = data.id;
+                input.value = '';
+            }
+        });
+    }
+
+    function appendMessage(msg) {
+        const chatBody = document.getElementById('chatBody');
+        const row = document.createElement('div');
+
+        if (msg.message_type === 'note') {
+            row.className = 'msg-row note-msg';
+            row.setAttribute('data-id', msg.id);
+            const sender = msg.is_mine ? 'You' : msg.sender;
+            row.innerHTML = `
+                <div class="note-label">📌 Shared Note — ${sender}</div>
+                <div class="bubble">${msg.content}</div>`;
+        } else {
+            row.className = `msg-row ${msg.is_mine ? 'mine' : 'theirs'}`;
+            row.setAttribute('data-id', msg.id);
+            const meta = msg.is_mine ? msg.timestamp : `${msg.sender} · ${msg.timestamp}`;
+            row.innerHTML = `
+                <div class="msg-meta">${meta}</div>
+                <div class="bubble">${msg.content}</div>`;
+        }
+
+        chatBody.appendChild(row);
+        chatBody.scrollTop = chatBody.scrollHeight;
+    }
+
+    function pollMessages() {
+        fetch(`${POLL_URL}?last_id=${lastMessageId}`)
+        .then(r => r.json())
+        .then(data => {
+            if (data.session_ended) {
+                alert('The host has ended this session.');
+                window.location.href = '/rooms/dashboard/';
+                return;
+            }
+
+            data.messages.forEach(msg => {
+                if (!document.querySelector(`[data-id="${msg.id}"]`)) {
+                    appendMessage(msg);
+                    lastMessageId = msg.id;
+                }
+            });
+
+            // Update participant list
+            const list = document.getElementById('participantsList');
+            list.innerHTML = data.members.map(m => `
+                <div class="member-item">
+                    <div class="member-avatar">${m.full_name.charAt(0).toUpperCase()}</div>
+                    <span>${m.full_name}</span>
+                </div>`).join('');
+
+            document.getElementById('memberCount').textContent =
+                `${data.members.length} participant(s)`;
+        });
+    }
+
+    function endSession() {
+        if (!confirm('End this session for everyone?')) return;
+        fetch(END_URL, { method: 'POST', headers: { 'X-CSRFToken': CSRF } })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) window.location.href = '/rooms/dashboard/';
+        });
+    }
+
+    function copyCode() {
+        navigator.clipboard.writeText(ROOM_ID).then(() => {
+            const toast = document.getElementById('copyToast');
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        });
+    }
+
+    document.getElementById('messageInput').addEventListener('keydown', e => {
+        if (e.key === 'Enter') sendMessage();
+    });
+
+    const chatBody = document.getElementById('chatBody');
+    chatBody.scrollTop = chatBody.scrollHeight;
+
+    setInterval(pollMessages, 3000);
+    // When mobile keyboard opens, scroll chat to bottom so
+    document.getElementById('messageInput').addEventListener('focus', function() {
+         setTimeout(() => {
+            chatBody.scrollTop = chatBody.scrollHeight;
+         }, 400); // small delay lets keyboard finish opening
+    });
+
+</script>
+{% endblock %}
